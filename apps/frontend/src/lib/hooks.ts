@@ -317,6 +317,19 @@ export function useDeleteDuplicate() {
   });
 }
 
+export function useBackfillStudents() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dryRun: boolean = false) =>
+      studentsApi.backfill(dryRun).then((r) => r.data),
+    onSuccess: (_data, dryRun) => {
+      if (!dryRun) {
+        queryClient.invalidateQueries({ queryKey: ['students'] });
+      }
+    },
+  });
+}
+
 // ================================================================
 // Classes / Schedule Hooks
 // ================================================================

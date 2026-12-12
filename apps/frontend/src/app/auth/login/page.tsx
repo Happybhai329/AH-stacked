@@ -23,9 +23,9 @@ export default function LoginPage() {
       const message = err?.response?.data?.message;
 
       if (!err?.response) {
-        setError('Authentication service is unavailable. Start the backend on port 3001 and try again.');
+        setError('Authentication service is unavailable. Start the Express backend on port 10000 and try again.');
       } else if (status === 404) {
-        setError('Authentication service is unavailable on port 3001. Check that the Nest backend is running.');
+        setError('Authentication service is unavailable on port 10000. Check that server/index.js is running.');
       } else if (status >= 500) {
         setError('Authentication service could not complete the request. Check the backend connection and try again.');
       } else {

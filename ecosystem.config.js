@@ -1,13 +1,13 @@
-module = {
+module.exports = {
   apps: [
     {
       name: 'prime-backend',
-      script: 'apps/backend/dist/main.js',
-      instances: 'max',
-      exec_mode: 'cluster',
+      script: 'server/index.js',
+      instances: 1,
+      exec_mode: 'fork',
       env: {
         NODE_ENV: 'production',
-        PORT: 3001,
+        PORT: 10000,
       },
       max_memory_restart: '1G',
       autorestart: true,
@@ -21,12 +21,12 @@ module = {
       cwd: 'apps/frontend',
       script: 'node_modules/next/dist/bin/next',
       args: 'start -p 3000',
-      instances: 2,
-      exec_mode: 'cluster',
+      instances: 1,
+      exec_mode: 'fork',
       env: {
         NODE_ENV: 'production',
         PORT: 3000,
-        NEXT_PUBLIC_API_URL: 'http://localhost:3001/api/v1',
+        BACKEND_URL: 'http://127.0.0.1:10000',
       },
       max_memory_restart: '1G',
       autorestart: true,

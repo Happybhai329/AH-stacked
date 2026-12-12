@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -74,6 +74,7 @@ export const studentsApi = {
   getSyncPreview: () => api.get('/students/sync-preview'),
   syncIds: () => api.post('/students/sync'),
   getDuplicates: () => api.get('/students/duplicates'),
+  backfill: (dryRun = false) => api.post('/students/backfill', { dryRun }),
 };
 
 // Employees endpoints
@@ -113,10 +114,15 @@ export const batchesApi = {
 // Subjects endpoints
 export const subjectsApi = {
   getAll: () => api.get('/subjects'),
-  getById: (id: string) => api.get(`/subjects/${id}`),
+  getById: (id: string) => api.get(`/subjects/${encodeURIComponent(id)}`),
   create: (data: any) => api.post('/subjects', data),
-  update: (id: string, data: any) => api.put(`/subjects/${id}`, data),
-  delete: (id: string) => api.delete(`/subjects/${id}`),
+  update: (id: string, data: any) => api.put(`/subjects/${encodeURIComponent(id)}`, data),
+  delete: (id: string) => api.delete(`/subjects/${encodeURIComponent(id)}`),
+};
+
+export const syncApi = {
+  getStatus: () => api.get('/sync/status'),
+  trigger: () => api.post('/sync/trigger'),
 };
 
 // Classes endpoints

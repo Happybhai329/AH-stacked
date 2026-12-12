@@ -1,10 +1,14 @@
 'use client';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { useSyncStatus } from '@/lib/hooks';
+import { syncApi } from '@/lib/api';
 import { useEffect, useState, useRef } from 'react';
 
 export default function DashboardPage() {
   const { user, logout, loading } = useAuth();
+  const { data: syncStatus, refetch: refetchSyncStatus } = useSyncStatus();
+  const [syncingNow, setSyncingNow] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [studentInfoOpen, setStudentInfoOpen] = useState(false);
 
@@ -89,24 +93,24 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Action Grid (Exact GS App Order & Colors) */}
+        {/* Action Grid (Exact GS App Order & Colors, linked to built-in modules + GS links where external) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-6">
           
           {/* 1. CLASSES MANAGE */}
-          <button
-            onClick={() => openAppWindow('https://script.google.com/macros/s/AKfycbyvqYtBFkA6DYv4qsxYmaI0zxA8EvDGfWRhLvdV3WSWFaD_ypxCWZFFylC5TO2Rx8s/exec')}
-            className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center"
+          <a
+            href="/classes"
+            className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center flex items-center justify-center"
           >
             CLASSES MANAGE
-          </button>
+          </a>
 
           {/* 2. HEADS MANAGE */}
-          <button
-            onClick={() => openAppWindow('https://script.google.com/macros/s/AKfycbyYyvt2PjDQpfUI-0YF4UEEXVz58ZLRmkQSPUWJW9shgPZULVKDszI_bOfjOWTMHpw/exec')}
-            className="bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center"
+          <a
+            href="/heads"
+            className="bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center flex items-center justify-center"
           >
             HEADS MANAGE
-          </button>
+          </a>
 
           {/* 3. TASK MANAGE */}
           <a
@@ -116,7 +120,7 @@ export default function DashboardPage() {
             TASK MANAGE
           </a>
 
-          {/* 4. INVENTORY DROPDOWN */}
+          {/* 4. INVENTORY DROPDOWN (External GS Inventory Apps) */}
           <div className="relative" ref={inventoryRef}>
             <button
               type="button"
@@ -156,12 +160,12 @@ export default function DashboardPage() {
           </div>
 
           {/* 5. EXAM SECTION */}
-          <button
-            onClick={() => openAppWindow('https://script.google.com/macros/s/AKfycbx7AVQNfzBWkeb90fOyrL5knQGNBSI2hBBkfzb6my_0pe-PH5IzSLBoigSFj1KbKT5jwQ/exec')}
-            className="bg-pink-500 hover:bg-pink-600 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center"
+          <a
+            href="/exams"
+            className="bg-pink-500 hover:bg-pink-600 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center flex items-center justify-center"
           >
             EXAM SECTION
-          </button>
+          </a>
 
           {/* 6. STUDENTS MANAGE */}
           <a
@@ -186,26 +190,37 @@ export default function DashboardPage() {
             </button>
             {studentInfoOpen && (
               <div className="absolute z-20 top-full left-0 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-xl p-2 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudentInfoOpen(false);
-                    openAppWindow('https://script.google.com/macros/s/AKfycbwNysudWSRe7yRsnK7-5Qd58EZOTk3fNCKnyNZq-43C-1TqyxisaIBe1Ic_Go1Ywbl/exec');
-                  }}
-                  className="w-full bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-3 rounded shadow text-sm transition"
+                <a
+                  href="/performance"
+                  onClick={() => setStudentInfoOpen(false)}
+                  className="w-full bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-3 rounded shadow text-sm text-center transition"
                 >
                   STUDENT PERFORMANCE
-                </button>
+                </a>
                 <button
                   type="button"
                   onClick={() => {
                     setStudentInfoOpen(false);
-                    openAppWindow('http://localhost:10000');
+                    openAppWindow('https://prime-student-report.onrender.com');
                   }}
                   className="w-full bg-rose-500 hover:bg-rose-600 text-white font-medium py-2 px-3 rounded shadow text-sm transition"
                 >
                   STUDENT REPORT (PORTAL)
                 </button>
+                <a
+                  href="/calling"
+                  onClick={() => setStudentInfoOpen(false)}
+                  className="w-full bg-amber-500 hover:bg-amber-600 text-white font-medium py-2 px-3 rounded shadow text-sm text-center transition"
+                >
+                  CALLING PORTAL
+                </a>
+                <a
+                  href="/complaint"
+                  onClick={() => setStudentInfoOpen(false)}
+                  className="w-full bg-slate-600 hover:bg-slate-700 text-white font-medium py-2 px-3 rounded shadow text-sm text-center transition"
+                >
+                  COMPLAINT REGISTER
+                </a>
               </div>
             )}
           </div>
@@ -219,28 +234,28 @@ export default function DashboardPage() {
           </button>
 
           {/* 9. FOR GRIEVANCE DEPARTMENT */}
-          <button
-            onClick={() => openAppWindow('https://script.google.com/macros/s/AKfycbwccBgWzNkrYOs5XQVM7PBN2umTVNUZk9ZMA8x9DJbVmNOZaNI7q46eczSEbnOTZbdd/exec')}
-            className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center"
+          <a
+            href="/grievance"
+            className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center flex items-center justify-center"
           >
             FOR GRIEVANCE DEPARTMENT
-          </button>
+          </a>
 
           {/* 10. JOB REQUIREMENT */}
-          <button
-            onClick={() => openAppWindow('https://script.google.com/macros/s/AKfycbz1lCEVseoDkLizFlOHR3U5YOjfTyro8-TdBjnbTn4YKlVKCpEC8dlXIAvkzpaXR_Yu/exec')}
-            className="bg-cyan-500 hover:bg-cyan-600 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center"
+          <a
+            href="/job-requirement"
+            className="bg-cyan-500 hover:bg-cyan-600 text-white font-medium py-3 px-4 rounded-lg shadow transition transform hover:scale-[1.02] text-center flex items-center justify-center"
           >
             JOB REQUIREMENT
-          </button>
+          </a>
 
           {/* 11. DAILY ALERTS */}
-          <button
-            onClick={() => openAppWindow('https://script.google.com/macros/s/AKfycbxMWgrK3NBYdSyc_9oQ1PwHZ94os5vdozZZRQ-XXfAC4YFVTg2Rnhso-uv3fupwEsbA/exec')}
-            className="bg-black hover:bg-neutral-900 text-white font-semibold py-3 px-4 rounded-lg border border-neutral-800 shadow transition transform hover:scale-[1.02] text-center"
+          <a
+            href="/daily-alerts"
+            className="bg-black hover:bg-neutral-900 text-white font-semibold py-3 px-4 rounded-lg border border-neutral-800 shadow transition transform hover:scale-[1.02] text-center flex items-center justify-center"
           >
             DAILY ALERTS
-          </button>
+          </a>
 
           {/* 12. LOGOUT */}
           <button
@@ -253,11 +268,31 @@ export default function DashboardPage() {
         </div>
 
         {/* Info banner */}
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>
-            Connected to <strong>The Prime Classes Academic ERP</strong> &bull; Supabase PostgreSQL + Google Sheets Synchronized
+            Connected to <strong>The Prime Classes Academic ERP</strong> &bull;{' '}
+            {syncStatus?.dbType === 'postgres' ? 'Supabase PostgreSQL' : 'Local SQLite3 Fallback'} + Google Sheets Synchronized
+            {syncStatus?.lastSyncTime ? ` (Last sync: ${new Date(syncStatus.lastSyncTime).toLocaleTimeString()})` : ''}
           </span>
-          <span className="font-semibold text-emerald-600">Active Session</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={syncingNow || syncStatus?.isSyncing}
+              onClick={async () => {
+                setSyncingNow(true);
+                try {
+                  await syncApi.trigger();
+                  await refetchSyncStatus();
+                } finally {
+                  setSyncingNow(false);
+                }
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-3 py-1 rounded font-semibold transition"
+            >
+              {syncingNow || syncStatus?.isSyncing ? 'Syncing...' : 'Sync Sheets Now'}
+            </button>
+            <span className="font-semibold text-emerald-700">Active Session</span>
+          </div>
         </div>
 
       </div>

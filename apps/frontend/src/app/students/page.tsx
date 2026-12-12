@@ -12,6 +12,7 @@ import {
   useDeleteBatch,
   useSubjects,
   useCreateSubject,
+  useUpdateSubject,
   useDeleteSubject,
   useNewStudents,
   useSyncPreview,
@@ -21,6 +22,7 @@ import {
   useBatchHistory,
   useDeleteAdmission,
   useDeleteDuplicate,
+  useBackfillStudents,
 } from '@/lib/hooks';
 
 export default function StudentsPage() {
@@ -60,6 +62,8 @@ export default function StudentsPage() {
   // Subject Manage State
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectCode, setNewSubjectCode] = useState('');
+  const [editingSubjectCode, setEditingSubjectCode] = useState<string | null>(null);
+  const [editingSubjectName, setEditingSubjectName] = useState('');
 
   // Message / Notification Toast State
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
@@ -90,12 +94,14 @@ export default function StudentsPage() {
   const syncIdsMutation = useSyncIds();
   const deleteAdmissionMutation = useDeleteAdmission();
   const deleteDuplicateMutation = useDeleteDuplicate();
+  const backfillMutation = useBackfillStudents();
   
   const createBatchMutation = useCreateBatch();
   const updateBatchMutation = useUpdateBatch();
   const deleteBatchMutation = useDeleteBatch();
   
   const createSubjectMutation = useCreateSubject();
+  const updateSubjectMutation = useUpdateSubject();
   const deleteSubjectMutation = useDeleteSubject();
 
   // Helper: check if class is 4, 5, 6
@@ -160,12 +166,12 @@ export default function StudentsPage() {
       {
         onSuccess: () => {
           showToast('Student enrolled successfully!');
-          deleteAdmissionMutation.mutate(selectedAdmission.id);
           setSelectedAdmission(null);
           setSelectedEnrollBatch('');
           setSelectedEnrollLanguage('');
           refetchNew();
           refetchActive();
+          refetchBatches();
         },
         onError: (err: any) => {
           showToast(err?.response?.data?.message || 'Error enrolling student', true);
@@ -389,15 +395,33 @@ export default function StudentsPage() {
     }
   };
 
-  // Data Retracer Simulation / Sync
-  const handleDataRetracer = () => {
-    const proceed = confirm(
-      'Data Retracer: retrace and fill missing student fields (parent names, Mobile, Email, etc.) from the Admissions data?\n\n' +
-      'Only EMPTY fields in students_database will be filled. Existing values will NOT be overwritten.'
-    );
-    if (!proceed) return;
-    showToast('Data Retracer completed: verified all active student records with admissions.');
-    refetchActive();
+  // Data Retracer (dry-run preview + apply backfill from Admissions -> students_database)
+  const handleDataRetracer = async () => {
+    try {
+      showToast('Scanning active students against Admissions...');
+      const preview = await backfillMutation.mutateAsync(true);
+      if (!preview?.updatedRows) {
+        showToast(
+          `Data Retracer scanned ${preview?.matchedRows ?? 0} matched records. No empty fields to fill.`
+        );
+        return;
+      }
+      const proceed = confirm(
+        `Data Retracer Preview:\n` +
+        `• Matched Students: ${preview.matchedRows} / ${preview.totalStudents}\n` +
+        `• Records with empty fields: ${preview.updatedRows}\n` +
+        `• Total empty fields to fill: ${preview.updatedFieldsCount}\n\n` +
+        `Only EMPTY fields in students_database will be filled. Existing values will NOT be overwritten.\n\nProceed with backfill?`
+      );
+      if (!proceed) return;
+      const result = await backfillMutation.mutateAsync(false);
+      showToast(
+        `Data Retracer complete: filled ${result.updatedFieldsCount} field(s) across ${result.updatedRows} student record(s).`
+      );
+      refetchActive();
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Data Retracer failed', true);
+    }
   };
 
   return (
@@ -728,28 +752,80 @@ export default function StudentsPage() {
                       (adm.fatherName || '').toLowerCase().includes(q)
                     );
                   })
-                  ?.map((adm: any, idx: number) => (
-                    <div
-                      key={adm.admissionRowNumber || adm.fullData?.id || adm.studentId || `new-student-${idx}`}
-                      onClick={() => {
-                        setSelectedAdmission(adm.fullData || adm);
-                        setSelectedEnrollBatch('');
-                        setSelectedEnrollLanguage('');
-                      }}
-                      className={`p-3 hover:bg-gray-50 cursor-pointer transition flex items-center justify-between ${
-                        selectedAdmission?.studentId === adm.studentId ? 'bg-blue-50 border-l-4 border-blue-600' : ''
-                      }`}
-                    >
-                      <div>
-                        <div className="font-medium text-gray-900">{adm.studentName}</div>
-                        <div className="text-xs text-gray-500">ID: {adm.studentId} | Class: {adm.fullData?.class || adm.class || 'N/A'} | Program: {adm.fullData?.program || adm.program || 'N/A'}</div>
-                        <div className="text-xs text-gray-500">Father: {adm.fullData?.fatherName || adm.fatherName || 'N/A'} | Mob: {adm.fullData?.mobileNumbers || adm.mobileNumbers || 'N/A'}</div>
+                  ?.map((adm: any, idx: number) => {
+                    const isDupe = adm.status === 'possible_duplicate';
+                    const isSelected = selectedAdmission?.studentId === adm.studentId && selectedAdmission?.id === (adm.fullData?.id || adm.id);
+                    return (
+                      <div
+                        key={adm.admissionRowNumber || adm.fullData?.id || adm.studentId || `new-student-${idx}`}
+                        onClick={() => {
+                          setSelectedAdmission(adm.fullData || adm);
+                          setSelectedEnrollBatch('');
+                          setSelectedEnrollLanguage('');
+                        }}
+                        className={`p-3 cursor-pointer transition flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                          isDupe
+                            ? 'bg-amber-50 hover:bg-amber-100/80 border-l-4 border-amber-500'
+                            : 'hover:bg-gray-50'
+                        } ${isSelected ? 'ring-2 ring-inset ring-blue-500 bg-blue-50' : ''}`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-gray-900">{adm.studentName}</span>
+                            {isDupe && (
+                              <span className="text-[11px] bg-amber-200 text-amber-900 font-semibold px-2 py-0.5 rounded">
+                                Possible Duplicate of {adm.duplicateOfName || 'Existing'} ({adm.duplicateOfId || 'N/A'})
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-500">ID: {adm.studentId} | Class: {adm.fullData?.class || adm.class || 'N/A'} | Program: {adm.fullData?.program || adm.program || 'N/A'}</div>
+                          <div className="text-xs text-gray-500">Father: {adm.fullData?.fatherName || adm.fatherName || 'N/A'} | Mob: {adm.fullData?.mobileNumbers || adm.mobileNumbers || 'N/A'}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {isDupe ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedAdmission(adm.fullData || adm);
+                                  setSelectedEnrollBatch('');
+                                  setSelectedEnrollLanguage('');
+                                }}
+                                className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-2.5 py-1 rounded transition"
+                              >
+                                Enroll Anyway
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm(`Delete duplicate entry ${adm.studentName} (${adm.studentId}) from BOTH Admissions and Students Database?`)) {
+                                    deleteDuplicateMutation.mutate(
+                                      { id: adm.fullData?.id || adm.id || String(adm.admissionRowNumber), studentId: adm.duplicateOfId || adm.studentId },
+                                      {
+                                        onSuccess: (res: any) => {
+                                          showToast(res?.message || 'Duplicate deleted from both sheets.');
+                                          refetchNew();
+                                          refetchActive();
+                                        },
+                                        onError: (err: any) => showToast(err?.response?.data?.message || 'Delete failed', true),
+                                      }
+                                    );
+                                  }
+                                }}
+                                className="text-xs bg-red-600 hover:bg-red-700 text-white font-semibold px-2.5 py-1 rounded transition"
+                              >
+                                Delete Entry
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-xs bg-blue-100 text-blue-700 font-semibold px-2.5 py-1 rounded">
+                              Select
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-xs bg-blue-100 text-blue-700 font-semibold px-2.5 py-1 rounded">
-                        Select
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             </div>
 
@@ -1418,19 +1494,72 @@ export default function StudentsPage() {
                   <div className="text-center text-gray-500 p-4 text-sm">Loading subjects...</div>
                 )}
                 {!isLoadingSubjects && subjects?.map((sub: any, idx: number) => (
-                  <div key={sub.id || sub.code || `subject-item-${idx}`} className="p-3 hover:bg-gray-50 flex items-center justify-between text-sm">
-                    <div>
-                      <span className="font-medium text-gray-900">{sub.name}</span>
-                      <span className="ml-2 text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">
-                        {sub.code}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => handleDeleteSubject(sub.code)}
-                      className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded hover:bg-red-50"
-                    >
-                      Delete
-                    </button>
+                  <div key={sub.id || sub.code || `subject-item-${idx}`} className="p-3 hover:bg-gray-50 flex items-center justify-between gap-2 text-sm">
+                    {editingSubjectCode === sub.code ? (
+                      <div className="flex items-center gap-2 flex-1">
+                        <input
+                          type="text"
+                          value={editingSubjectName}
+                          onChange={(e) => setEditingSubjectName(e.target.value)}
+                          className="border border-gray-300 px-2.5 py-1 rounded text-sm flex-1"
+                        />
+                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">{sub.code}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!editingSubjectName.trim()) return;
+                            updateSubjectMutation.mutate(
+                              { id: sub.code, data: { name: editingSubjectName.trim() } },
+                              {
+                                onSuccess: () => {
+                                  showToast('Subject updated successfully!');
+                                  setEditingSubjectCode(null);
+                                  refetchSubjects();
+                                },
+                                onError: (err: any) => showToast(err?.response?.data?.message || 'Error updating subject', true),
+                              }
+                            );
+                          }}
+                          className="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-2.5 py-1 rounded"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingSubjectCode(null)}
+                          className="bg-gray-400 hover:bg-gray-500 text-white text-xs font-semibold px-2.5 py-1 rounded"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <span className="font-medium text-gray-900">{sub.name}</span>
+                          <span className="ml-2 text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">
+                            {sub.code}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingSubjectCode(sub.code);
+                              setEditingSubjectName(sub.name);
+                            }}
+                            className="text-blue-600 hover:text-blue-800 text-xs font-semibold px-2 py-1 rounded hover:bg-blue-50"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => handleDeleteSubject(sub.code)}
+                            className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded hover:bg-red-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>

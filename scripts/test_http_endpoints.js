@@ -51,9 +51,11 @@ function getJson(url, token) {
   });
 }
 
+const BASE = process.env.API_URL || 'http://localhost:10000/api/v1';
+
 async function main() {
   console.log('Logging in as admin...');
-  const loginRes = await postJson('http://localhost:3001/api/v1/auth/login', {
+  const loginRes = await postJson(`${BASE}/auth/login`, {
     username: 'admin',
     password: 'admin123'
   });
@@ -67,7 +69,7 @@ async function main() {
   console.log('JWT Token successfully retrieved.');
 
   console.log('\nFetching /api/v1/batches ...');
-  const batchesRes = await getJson('http://localhost:3001/api/v1/batches', token);
+  const batchesRes = await getJson(`${BASE}/batches`, token);
   console.log('Status:', batchesRes.statusCode);
   console.log('Count:', batchesRes.data?.length);
   if (batchesRes.data?.length > 0) {
@@ -75,13 +77,13 @@ async function main() {
   }
 
   console.log('\nFetching /api/v1/students?status=ACTIVE&limit=200 ...');
-  const studentsRes = await getJson('http://localhost:3001/api/v1/students?status=ACTIVE&limit=200', token);
+  const studentsRes = await getJson(`${BASE}/students?status=ACTIVE&limit=200`, token);
   console.log('Status:', studentsRes.statusCode);
   console.log('Meta:', studentsRes.data?.meta);
   console.log('Data count:', studentsRes.data?.data?.length);
 
   console.log('\nFetching /api/v1/students/new ...');
-  const newStudentsRes = await getJson('http://localhost:3001/api/v1/students/new', token);
+  const newStudentsRes = await getJson(`${BASE}/students/new`, token);
   console.log('Status:', newStudentsRes.statusCode);
   console.log('New Students count:', newStudentsRes.data?.length);
 }

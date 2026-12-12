@@ -4,31 +4,22 @@
   "version": "1.0.0",
   "description": "Academic Manager ERP - Monorepo",
   "workspaces": [
-    "apps/*",
-    "packages/*",
-    "database"
+    "apps/frontend",
+    "packages/*"
   ],
   "scripts": {
-    "postinstall": "npx prisma generate --schema=database/prisma/schema.prisma",
-    "dev": "npx turbo run dev --continue",
-    "build": "npx prisma generate --schema=database/prisma/schema.prisma && npx turbo run build --continue",
-    "start": "node apps/backend/dist/main.js",
-    "start:backend": "node apps/backend/dist/main.js",
+    "dev": "node scripts/dev.mjs",
+    "build": "cd apps/frontend && npm run build",
+    "start": "node server/index.js",
+    "start:backend": "node server/index.js",
     "start:frontend": "cd apps/frontend && npm run start",
     "lint": "npx turbo run lint --continue",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "db:generate": "cd database && npx prisma generate",
-    "db:push": "cd database && npx prisma db push",
-    "db:migrate": "cd database && npx prisma migrate dev",
-    "db:studio": "cd database && npx prisma studio",
-    "db:check": "node --env-file=.env scripts/check-database.js",
-    "db:local:up": "docker compose up -d postgres",
-    "db:local:down": "docker compose down",
-    "backend:local:dev": "node scripts/start-local-backend.js",
+    "server:install": "npm --prefix server install",
     "server:start": "node server/index.js",
     "server:dev": "node server/index.js",
     "frontend:dev": "cd apps/frontend && npm run dev",
-    "backend:dev": "cd apps/backend && npm run start:dev"
+    "backend:dev": "node server/index.js"
   },
   "nodeEnv": {
     "windows": {
@@ -52,6 +43,7 @@
     "bcryptjs": "^3.0.3",
     "cli-table3": "^0.6.5",
     "cloudinary": "^2.10.0",
+    "compression": "^1.8.2",
     "css-loader": "^7.0.0",
     "debug": "^4.4.3",
     "googleapis": "^137.0.0",

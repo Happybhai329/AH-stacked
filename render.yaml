@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: prime-academic-manager
+    env: node
+    plan: free
+    buildCommand: npm --prefix server install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: SYNC_INTERVAL_MINUTES
+        value: "15"
+      - key: SYNC_ON_STARTUP
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_EMAIL
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
+        sync: false
+      - key: EMPLOYEE_DB_ID
+        value: 1AxdiOpaij8Lnx0TV5iMhgVlADfN0LeXzwOdmbzmrlGA
+      - key: ACADEMIC_DB_ID
+        value: 1DK4OpEdEDh2z_Ng9vIHbci41yBLSQ2m4ZXI7sqA7mJs
+      - key: TEACHER_APP_DB_ID
+        value: 1IR48k48Koil2lHv_coP8yBmLYUcGBOy_9xgdd9t6YR8
+      - key: ADMISSIONS_DB_ID
+        value: 1StEreMtS9_mbt4Np-T0J4WK5ILwDqyxmtqwxw8ZebOA
+      - key: CALLING_DB_ID
+        value: 12FZpI5aftOfockOMeZf0rNRZozZ9JFOPtSSLEdFFpUg
+      - key: GRIEVANCE_DB_ID
+        value: 1cQtrY026MlF7yvEg8YtsPyB_DKxTV9Da_0BC7W6E9Nw

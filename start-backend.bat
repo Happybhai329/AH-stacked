@@ -1,24 +1,15 @@
 @echo off
 cd /d "%~dp0"
-set "NODE_HOME=%~dp0node_runtime\node-v20.18.0-win-x64"
-set "PATH=%NODE_HOME%;%PATH%"
-echo Starting NestJS backend on http://localhost:3001
-echo.
-cd apps\backend
-
-echo Building backend...
-call "%NODE_HOME%\npm.cmd" run build
-if %ERRORLEVEL% NEQ 0 (
-    echo Backend build failed.
-    pause
-    exit /b 1
+if exist "%~dp0node_runtime\node-v20.18.0-win-x64\node.exe" (
+    set "PATH=%~dp0node_runtime\node-v20.18.0-win-x64;%PATH%"
 )
+echo Starting Unified Express Backend on http://localhost:10000
 echo.
-echo Starting backend on http://localhost:3001
-echo.
-
-"%NODE_HOME%\node.exe" --env-file=..\..\.env dist\main.js
-
+if not exist "server\node_modules" (
+    echo Installing server dependencies...
+    call npm --prefix server install
+)
+node server/index.js
 echo.
 echo Backend stopped.
 pause
